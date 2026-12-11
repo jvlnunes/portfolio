@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f4f6">
+  <title>Monitor de Buybox | Demonstração</title>
+  <link rel="icon" type="image/svg+xml" href="static/demo/marca/monitor-buybox-icon.svg">
+  <script>
+    (() => {
+      let t; try { t = localStorage.getItem('theme') } catch { }
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="static/styles.css">
+</head>
+
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <img class="brand-logo" src="static/demo/marca/monitor-buybox-logo.svg" alt="Monitor de Buybox"
+          style="display: block; width: 220px; max-width: 100%; height: auto;">
+      </div>
+      <div class="status">
+        <span class="dot" id="apiDot"></span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <div class="notification-wrap">
+          <button id="notificationToggle" class="notification-toggle" type="button" aria-label="Notificações"
+            aria-expanded="false" aria-controls="notificationPanel">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+            </svg>
+            <span id="notificationBadge" class="notification-badge" hidden></span>
+          </button>
+          <section id="notificationPanel" class="notification-panel" aria-label="Produtos sem Buy Box" hidden>
+            <div class="notification-panel-head">
+              <div><strong>Notificações</strong><span id="notificationCount"></span></div><button
+                id="markNotificationsRead" type="button">Marcar como lidas</button>
+            </div>
+            <ul id="notificationList" class="notification-list"></ul>
+          </section>
+        </div>
+        <button id="themeToggle" class="theme-toggle" type="button"></button>
+        <span id="lastRun">Aguardando Servidor</span>
+      </div>
+    </header>
+    <div class="demo-ribbon"><span>DEMONSTRAÇÃO PÚBLICA · DADOS SINTÉTICOS</span><a href="../">← Portfólio</a><small>Sem conexão com marketplaces, bancos ou coletores.</small></div><section class="states" id="states" aria-label="Resumo por situação"></section>
+    <div id="reasonBar" class="reason-bar" hidden></div>
+
+    <section class="panel">
+      <div class="toolbar">
+        <div class="controls controls-view" role="group" aria-label="Exibição">
+          <span class="controls-title">Exibição</span>
+          <div class="seg view-toggle" role="group" aria-label="Formato de apresentação">
+            <button id="viewCards" type="button" aria-pressed="true">Cards</button>
+            <button id="viewList" type="button" aria-pressed="false">Lista</button>
+          </div>
+          <div class="seg group-toggle" id="groupSeg" role="group" aria-label="Agrupar situações">
+            <button type="button" data-group="anuncio" aria-pressed="true">Por anúncio</button>
+            <button type="button" data-group="sku" aria-pressed="false">Por SKU</button>
+          </div>
+          <div class="select"><label for="sortTrigger">Ordenar por</label>
+            <select id="sort">
+              <option value="priority" selected>Prioridade</option>
+              <option value="gap" data-dir="desc">Maior diferença de preço</option>
+              <option value="margin">Menor margem</option>
+              <option value="name">Nome</option>
+              <option value="rebate">Rebate termina primeiro</option>
+              <option value="stock" data-dir="desc">Estoque disponível</option>
+            </select>
+          </div>
+          <label class="select">Por página
+            <select id="pageSize">
+              <option value="12" selected>12</option>
+              <option value="24">24</option>
+              <option value="48">48</option>
+            </select>
+          </label>
+          <label class="toggle-option"><input id="showPurchaser" type="checkbox"> Mostrar responsáveis nos cards</label>
+          <label class="toggle-option"><input id="hideUnlisted" type="checkbox"> Ocultar anúncios não listados</label>
+        </div>
+        <div class="controls controls-filters" role="group" aria-label="Filtros">
+          <span class="controls-title">Filtros</span>
+          <div class="market-dropdown" id="marketSeg">
+            <button type="button" class="market-trigger" id="marketTrigger" aria-haspopup="true" aria-expanded="false"
+              aria-controls="marketMenu">
+              <span id="marketSummary">Por Operação</span>
+              <span class="market-caret" aria-hidden="true"></span>
+            </button>
+            <div class="market-menu" id="marketMenu" hidden>
+              <label class="market-row market-all"><input type="checkbox" data-market="all"> Todos</label>
+              <label class="market-row market-parent"><input type="checkbox" data-market="amz"> Amazon</label>
+              <label class="market-row market-parent"><input type="checkbox" data-market="shp"> Shopee</label>
+              <div class="market-group">
+                <label class="market-row market-parent"><input type="checkbox" data-market="ml"> Mercado Livre</label>
+                <div class="market-children">
+                  <label class="market-row"><input type="checkbox" data-market="mg"> MG</label>
+                  <label class="market-row"><input type="checkbox" data-market="es"> ES</label>
+                  <label class="market-row"><input type="checkbox" data-market="ce"> CE</label>
+                </div>
+              </div>
+              <div class="market-foot">
+                <button type="button" id="marketCancel">Cancelar</button>
+                <button type="button" id="marketApply" class="market-apply" disabled>Aplicar</button>
+              </div>
+            </div>
+          </div>
+          <label class="search"><input id="search" type="search" placeholder="Buscar por produto, marca, EAN ou SKU"
+              autocomplete="off"></label>
+          <fieldset class="responsaveis">
+            <legend>Responsável</legend>
+            <label class="select">Compras
+              <select id="purchaserFilter">
+                <option value="all">Todos</option>
+              </select>
+            </label>
+            <label class="select">Comercial
+              <select id="commercialFilter">
+                <option value="all">Todos</option>
+              </select>
+            </label>
+          </fieldset>
+          <label class="toggle-option"><input id="rebateOnly" type="checkbox"> Somente com rebate</label>
+        </div>
+
+      </div>
+
+      <div id="activeFilters" class="active-filters" aria-live="polite" hidden></div>
+      <div id="notice" class="notice" hidden></div>
+      <div id="cards" class="cards" aria-live="polite"></div>
+
+      <footer class="footer">
+        <span id="resultCount">—</span>
+        <div class="pager"><button id="prev" type="button">Anterior</button><button id="next"
+            type="button">Próxima</button></div>
+      </footer>
+    </section>
+  </main>
+
+  <div class="overlay" id="overlay">
+    <section class="modal" id="drawer" role="dialog" aria-modal="true" aria-label="Detalhes do produto" tabindex="-1">
+      <div class="loading">Carregando produto…</div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <aside id="updateAlert" class="update-alert" role="status" aria-live="polite" hidden>
+    <span class="update-alert-icon" aria-hidden="true">↻</span>
+    <div class="update-alert-copy">
+      <strong>Dados atualizados</strong>
+      <span id="updateAlertText">Há dados novos disponíveis.</span>
+    </div>
+    <button id="refreshData" class="update-alert-action" type="button">Atualizar painel</button>
+    <button id="dismissUpdate" class="update-alert-dismiss" type="button" aria-label="Fechar aviso">×</button>
+  </aside>
+  <script type="module" src="static/js/app.js"></script>
+</body>
+
+</html>
+
+
