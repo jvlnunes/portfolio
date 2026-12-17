@@ -1,0 +1,23 @@
+---
+import ProjectLayout from '../../layouts/ProjectLayout.astro';
+---
+<ProjectLayout
+  eyebrow="TCC 2 · Visão computacional · Porto do Pecém"
+  title="Monitoramento de Ocupação de Armazéns"
+  summary="Sistema de visão computacional com três câmeras fisheye para estimar a ocupação de armazéns por meio de diferentes perspectivas."
+  stacks={['Python', 'Visão computacional', 'Câmeras fisheye', 'Modelos de IA']}
+  flow={[
+    { name: 'Captura', text: 'Três câmeras fisheye registram o ambiente a partir de pontos complementares.' },
+    { name: 'Correção e deteccão', text: 'Os quadros são corrigidos e processados pelos modelos de visão computacional.' },
+    { name: 'Ocupação', text: 'As perspectivas são combinadas para estimar a ocupação em cada região monitorada.' },
+  ]}
+  integrations={[
+    { name: 'Câmeras fisheye', role: 'Aquisição', text: 'Cobertura ampla do armazém com três pontos de visão.' },
+    { name: 'Visão computacional', role: 'Análise', text: 'Inferência e agregação das observações para medir ocupação.' },
+  ]}
+  howTo={[
+    'A demonstração será publicada após a conclusão do TCC.',
+  ]}
+>
+  <p class="muted">Demonstração em preparação.</p>
+</ProjectLayout>

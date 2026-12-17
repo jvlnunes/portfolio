@@ -1,0 +1,22 @@
+---
+import ProjectLayout from '../../layouts/ProjectLayout.astro';
+---
+<ProjectLayout
+  eyebrow="TCC 1 · Visão computacional · Porto do Pecém"
+  title="MAR — Monitoramento Portuário"
+  summary="Backend em Python que processa fluxos contínuos de vídeo para apoiar operações de atracação, extraindo distância, velocidade e angulação dos navios."
+  stacks={['Python', 'Visão computacional', 'Multithreading', 'Modelos de IA']}
+  flow={[
+    { name: 'Captura', text: 'Fluxo de vídeo recebido de forma contínua, processado sem acumular atraso.' },
+    { name: 'Processamento', text: 'Threads separadas para leitura, inferência e cálculo de métricas.' },
+    { name: 'Métricas', text: 'Distância, velocidade e angulação estimadas em tempo real.' },
+  ]}
+  integrations={[
+    { name: 'Modelos de IA', role: 'Inferência', text: 'Detecção e estimativa aplicadas a cada quadro do fluxo.' },
+  ]}
+  howTo={[
+    'Aguarde a demonstração ser publicada.',
+  ]}
+>
+  <p class="muted">Demonstração em preparação.</p>
+</ProjectLayout>

@@ -1,207 +1,535 @@
 ---
-import { HOSTS, STEPS } from '../data/approval-forms.js';
+import { HOSTS, MIN_SEVERITY, relevantVulns } from '../data/approval-forms.js';
+
+const hosts = HOSTS
+  .map((h) => ({ ...h, vulns: relevantVulns(h) }))
+  .filter((h) => h.vulns.length > 0);
 ---
-<div class="approval-demo" data-demo>
-  <div class="demo-tabs" data-tabs></div>
-  <div class="demo-grid">
-    <section class="demo-panel" data-panel aria-live="polite"></section>
-    <aside class="demo-side" data-side></aside>
-  </div>
-  <p class="demo-note">Demonstração com dados fictícios. Só aparecem vulnerabilidades de severidade 4 ou superior, o mesmo critério do relatório original. Nenhuma requisição é enviada a servidores.</p>
+
+<div class="app" data-app>
+  <div class="app-status"><span class="pill-ok">● Demonstração</span></div>
+  <header class="app-head">
+    <span class="app-icon" aria-hidden="true">!</span>
+    <div>
+      <h3>Interface de Controle e Aprovação</h3>
+      <p class="app-sub">Automação para atualização de servidores em massa</p>
+    </div>
+  </header>
+
+  <nav class="phases" data-phases aria-label="Fases do workflow"></nav>
+  <div class="box" data-view aria-live="polite"></div>
+
+  <p class="app-foot">
+    Interface de Controle e Aprovação · dados fictícios · só vulnerabilidades com severidade ≥ {MIN_SEVERITY}
+  </p>
 </div>
 
-<script define:vars={{ hosts: HOSTS, steps: STEPS }}>
+<script define:vars={{ hosts, MIN_SEVERITY }}>
   (() => {
-    const root = document.querySelector('[data-demo]');
+    const root = document.querySelector('[data-app]');
     if (!root) return;
-    const tabsEl = root.querySelector('[data-tabs]');
-    const panel = root.querySelector('[data-panel]');
-    const side = root.querySelector('[data-side]');
-    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const byId = id => hosts.find(h => h.id === id);
-    const sevName = s => ({ 5: 'Crítica', 4: 'Alta', 3: 'Média' }[s] ?? 'Baixa');
-    const fmtDate = iso => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-    const st = { step: 0, view: 0, done: [false, false, false, false], approver: '', selected: [], reboot: [], snap: {} };
-    const selHosts = () => st.selected.map(byId);
-    const editable = () => st.view === st.step && !st.done[st.view];
-    const canConfirm = () => st.approver.trim().length > 0;
+    const phasesEl = root.querySelector('[data-phases]');
+    const view = root.querySelector('[data-view]');
 
-    function tabs() {
-      tabsEl.innerHTML = steps.map((s, i) => `
-        <button type="button" class="demo-tab${i === st.view ? ' is-active' : ''}${st.done[i] ? ' is-done' : ''}"
-          data-go="${i}" ${i > st.step ? 'disabled' : ''}>
-          <span class="demo-num">${st.done[i] ? '✓' : i + 1}</span>
-          <span><strong>${esc(s.title)}</strong><small>${esc(s.short)}</small></span>
-        </button>`).join('');
-    }
+    const NAMES = ['Atualização', 'Reinício', 'Snapshots', 'Fechamento'];
+    const SEV = { 5: 'Crítica', 4: 'Alta' };
+    const LABEL = { keep: 'Manter', revert: 'Reverter', delete: 'Excluir' };
 
-    function header(title, text) {
-      return `<header class="demo-head"><h3>${esc(title)}</h3><p>${esc(text)}</p></header>
-        <label class="demo-field">Nome do aprovador
-          <input type="text" data-approver value="${esc(st.approver)}" placeholder="Digite seu nome" ${editable() ? '' : 'disabled'}>
-        </label>`;
-    }
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+    const fmt = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const toggle = (arr, id) => {
+      const i = arr.indexOf(id);
+      if (i >= 0) arr.splice(i, 1); else arr.push(id);
+    };
 
-    function updateView() {
-      const ed = editable();
-      const rows = hosts.map(h => {
-        const on = st.selected.includes(h.id);
-        const crit = h.vulns.filter(v => v.sev === 5).length;
-        return `<div class="demo-host${on ? ' is-on' : ''}">
-          <label class="demo-host-row">
-            <input type="checkbox" data-host="${h.id}" ${on ? 'checked' : ''} ${ed ? '' : 'disabled'}>
-            <span class="demo-host-info"><strong>${esc(h.name)}</strong><small>${esc(h.ip)} · ${esc(h.os)}</small></span>
-            <span class="demo-pills"><span class="pill pill-crit">${crit} críticas</span><span class="pill">${h.vulns.length} com severidade ≥ 4</span></span>
-          </label>
-          <details class="demo-vulns"><summary>Ver vulnerabilidades</summary><ul>${h.vulns.map(v =>
-            `<li><span class="qid">QID ${v.qid}</span> ${esc(v.title)} <em class="sev sev-${v.sev}">${sevName(v.sev)}</em></li>`).join('')}</ul></details>
-        </div>`;
+    const st = {
+      phase: 0, reached: 0, approver: '', selected: [], reboot: [],
+      snap: {}, expanded: [], modal: null, result: null,
+    };
+
+    const sel = () => hosts.filter((h) => st.selected.includes(h.id));
+    const canAct = () => st.approver.trim().length > 0;
+    const editable = () => !st.result && st.phase === st.reached;
+
+    const approverField = () => `
+      <label class="field">Nome do aprovador *
+        <input type="text" data-approver value="${esc(st.approver)}"
+          placeholder="Digite seu nome completo" ${editable() ? '' : 'disabled'}>
+      </label>`;
+
+    function renderPhases() {
+      phasesEl.innerHTML = NAMES.map((name, i) => {
+        const done = st.result === 'concluido' || i < st.reached;
+        const disabled = !!st.result || i > st.reached;
+        return `<button type="button" class="phase${i === st.phase ? ' is-on' : ''}"
+          data-go="${i}" ${disabled ? 'disabled' : ''}>
+          <span class="phase-n">${done ? '✓' : i + 1}</span>${esc(name)}
+        </button>`;
       }).join('');
-      const actions = ed ? `<div class="demo-actions">
-        <button type="button" class="btn-ghost" data-action="select-all">Selecionar todos</button>
-        <button type="button" class="btn-ghost" data-action="clear">Limpar</button>
-        <button type="button" class="btn-primary" data-action="confirm-update" ${st.selected.length && canConfirm() ? '' : 'disabled'}>Confirmar ${st.selected.length} servidor(es)</button>
-      </div>` : '';
-      return header('Atualização', 'Selecione os servidores que receberão as atualizações de segurança.') + `<div class="demo-list">${rows}</div>` + actions;
     }
 
-    function rebootView() {
+    function viewUpdate() {
       const ed = editable();
-      const rows = selHosts().map(h => `<label class="demo-host-row${st.reboot.includes(h.id) ? ' is-on' : ''}">
-        <input type="checkbox" data-reboot="${h.id}" ${st.reboot.includes(h.id) ? 'checked' : ''} ${ed ? '' : 'disabled'}>
-        <span class="demo-host-info"><strong>${esc(h.name)}</strong><small>${h.reboot ? 'Atualizações exigem reinício' : 'Reinício opcional'}</small></span>
-        <span class="pill ${h.reboot ? 'pill-warn' : ''}">${h.reboot ? 'Pede reinício' : 'Sem pendência'}</span>
-      </label>`).join('');
-      const actions = ed ? `<div class="demo-actions"><button type="button" class="btn-primary" data-action="confirm-reboot" ${canConfirm() ? '' : 'disabled'}>Confirmar ${st.reboot.length} reinício(s)</button></div>` : '';
-      return header('Reinício', 'Defina quais servidores serão reiniciados. Os que exigem reinício já vêm marcados.') + `<div class="demo-list">${rows}</div>` + actions;
+      const all = st.selected.length === hosts.length;
+      const rows = hosts.map((h) => {
+        const on = st.selected.includes(h.id);
+        const open = st.expanded.includes(h.id);
+        return `
+          <div class="host${on ? ' is-on' : ''}">
+            <div class="host-row" data-row="${h.id}">
+              <span class="check${on ? ' on' : ''}"></span>
+              <div class="host-info">
+                <strong>${esc(h.name)}</strong>
+                <small>${esc(h.ip)} • ${esc(h.os)}</small>
+              </div>
+              <span class="vcount">${h.vulns.length} vulnerabilidades</span>
+              <button type="button" class="chev" data-expand="${h.id}" aria-label="Ver vulnerabilidades">${open ? '▴' : '▾'}</button>
+            </div>
+            ${open ? `<div class="vulns">${h.vulns.map((v) => `
+              <div class="vuln">
+                <div class="vuln-top">
+                  <span class="qid">QID ${v.QID}</span>
+                  <span class="badge b-${v.vuln_status.toLowerCase()}">${esc(v.vuln_status)}</span>
+                  <span class="sev s-${v.Severity}">Sev. ${v.Severity} · ${SEV[v.Severity]}</span>
+                </div>
+                <p>${esc(v.Title)}</p>
+              </div>`).join('')}</div>` : ''}
+          </div>`;
+      }).join('');
+
+      return approverField() + `
+        <div class="sec-head">
+          <h4>Servidores para atualização (${hosts.length})</h4>
+          ${ed ? `<button type="button" class="link" data-act="toggle-all">${all ? 'Desmarcar todos' : 'Selecionar todos'}</button>` : ''}
+        </div>
+        <div class="list">${rows}</div>
+        ${st.selected.length ? `<div class="notice"><b>${st.selected.length}</b> servidor(es) selecionado(s) para atualização</div>` : ''}
+        ${ed ? `
+          <div class="actions">
+            <button type="button" class="btn-rej" data-act="reject" ${canAct() ? '' : 'disabled'}>Rejeitar Processo</button>
+            <button type="button" class="btn-ok" data-act="ask-approve" ${st.selected.length && canAct() ? '' : 'disabled'}>Aprovar Selecionados</button>
+          </div>` : ''}`;
     }
 
-    function snapshotView() {
+    function viewReboot() {
       const ed = editable();
-      const opts = [['keep', 'Manter'], ['revert', 'Reverter'], ['delete', 'Excluir']];
-      const rows = selHosts().map(h => `<div class="demo-snap">
-        <div class="demo-host-info"><strong>${esc(h.name)}</strong><small>${esc(h.snapshot.name)} · ${fmtDate(h.snapshot.created)}</small></div>
-        <div class="demo-seg">${opts.map(([k, l]) => `<button type="button" class="seg seg-${k}" data-action="snap" data-host="${h.id}" data-value="${k}" aria-pressed="${st.snap[h.id] === k}" ${ed ? '' : 'disabled'}>${l}</button>`).join('')}</div>
-      </div>`).join('');
-      const bulk = ed ? `<div class="demo-actions"><button type="button" class="btn-ghost" data-action="snap-all" data-value="keep">Manter todos</button><button type="button" class="btn-ghost" data-action="snap-all" data-value="delete">Excluir todos</button></div>` : '';
-      const allDecided = selHosts().every(h => st.snap[h.id]);
-      const confirm = ed ? `<div class="demo-actions"><button type="button" class="btn-primary" data-action="confirm-snap" ${allDecided && canConfirm() ? '' : 'disabled'}>Confirmar decisões</button></div>` : '';
-      return header('Snapshots', 'Decida o destino do snapshot de backup de cada servidor selecionado.') + bulk + `<div class="demo-list">${rows}</div>` + confirm;
+      const list = sel();
+      const needs = list.filter((h) => h.reboot_required).length;
+      const rows = list.map((h) => {
+        const on = st.reboot.includes(h.id);
+        return `
+          <div class="host${on ? ' is-on' : ''}">
+            <div class="host-row" data-reboot="${h.id}">
+              <span class="check${on ? ' on' : ''}"></span>
+              <div class="host-info">
+                <strong>${esc(h.name)}</strong>
+                <small>${esc(h.ip)} • ${esc(h.os)}</small>
+              </div>
+              ${h.reboot_required
+                ? '<span class="tag-red">Reboot necessário</span>'
+                : '<span class="tag-green">Sem reboot</span>'}
+            </div>
+          </div>`;
+      }).join('');
+
+      return approverField() + `
+        <div class="stats">
+          <div class="stat"><b>${list.length}</b><span>Selecionados</span></div>
+          <div class="stat stat-red"><b>${needs}</b><span>Requerem reinício</span></div>
+          <div class="stat stat-or"><b>${st.reboot.length}</b><span>Marcados para reinício</span></div>
+        </div>
+        <div class="list">${rows}</div>
+        ${ed ? `
+          <div class="actions">
+            <button type="button" class="btn-ok" data-act="next-reboot" ${canAct() ? '' : 'disabled'}>Aprovar Reinício</button>
+          </div>` : ''}`;
     }
 
-    function finalView() {
-      const ed = editable();
-      const label = { keep: 'Manter', revert: 'Reverter', delete: 'Excluir' };
-      const rows = selHosts().map(h => `<tr><td>${esc(h.name)}</td><td>${st.reboot.includes(h.id) ? '<span class="ok">Reiniciado</span>' : 'Sem reinício'}</td><td>${esc(label[st.snap[h.id]] || '—')}</td></tr>`).join('');
-      const table = `<table class="demo-table"><thead><tr><th>Servidor</th><th>Reinício</th><th>Snapshot</th></tr></thead><tbody>${rows}</tbody></table>`;
-      const actions = ed ? `<div class="demo-actions"><button type="button" class="btn-primary" data-action="finish" ${canConfirm() ? '' : 'disabled'}>Finalizar workflow</button></div>` : '';
-      const done = st.done[3] ? `<p class="demo-done">Workflow encerrado (simulação). Decisões registradas para ${esc(st.approver)}.</p>` : '';
-      return header('Fechamento', 'Resumo do que foi decidido nas etapas anteriores.') + table + done + actions;
-    }
-
-    function renderPanel() {
-      panel.innerHTML = [updateView, rebootView, snapshotView, finalView][st.view]();
-    }
-
-    function renderSide() {
-      const sel = selHosts();
-      const count = v => Object.values(st.snap).filter(x => x === v).length;
-      const vulns = sel.reduce((n, h) => n + h.vulns.length, 0);
-      const pct = st.done.filter(Boolean).length * 25;
-      side.innerHTML = `<h3>Resumo do workflow</h3><div class="demo-progress"><span style="width:${pct}%"></span></div>
-        <dl class="demo-kv"><dt>Aprovador</dt><dd>${esc(st.approver.trim()) || '—'}</dd><dt>Servidores selecionados</dt><dd>${sel.length} de ${hosts.length}</dd><dt>Vulnerabilidades</dt><dd>${vulns}</dd><dt>Reinícios aprovados</dt><dd>${st.reboot.length}</dd></dl>
-        ${st.done[2] ? `<p class="demo-tally">Manter ${count('keep')} · Reverter ${count('revert')} · Excluir ${count('delete')}</p>` : ''}`;
-    }
-
-    function renderAll() { tabs(); renderPanel(); renderSide(); }
-    tabsEl.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b || b.disabled) return; st.view = Number(b.dataset.go); renderAll(); });
-    panel.addEventListener('input', e => { if (!e.target.matches('[data-approver]')) return; st.approver = e.target.value; const pos = e.target.selectionStart; renderAll(); const input = panel.querySelector('[data-approver]'); if (input) { input.focus(); input.setSelectionRange(pos, pos); } });
-    panel.addEventListener('change', e => {
-      const t = e.target;
-      if (t.dataset.host) { st.selected = hosts.map(h => h.id).filter(id => id === t.dataset.host ? t.checked : st.selected.includes(id)); renderAll(); }
-      if (t.dataset.reboot) { st.reboot = t.checked ? [...st.reboot, t.dataset.reboot] : st.reboot.filter(id => id !== t.dataset.reboot); renderAll(); }
-    });
-    panel.addEventListener('click', e => {
-      const b = e.target.closest('[data-action]');
-      if (!b || b.disabled) return;
-      switch (b.dataset.action) {
-        case 'select-all': st.selected = hosts.map(h => h.id); break;
-        case 'clear': st.selected = []; break;
-        case 'confirm-update': st.done[0] = true; st.step = 1; st.view = 1; st.reboot = selHosts().filter(h => h.reboot).map(h => h.id); break;
-        case 'confirm-reboot': st.done[1] = true; st.step = 2; st.view = 2; break;
-        case 'snap': st.snap[b.dataset.host] = b.dataset.value; break;
-        case 'snap-all': selHosts().forEach(h => { st.snap[h.id] = b.dataset.value; }); break;
-        case 'confirm-snap': st.done[2] = true; st.step = 3; st.view = 3; break;
-        case 'finish': st.done[3] = true; break;
+    const rebootStatus = (h) => {
+      if (!h.reboot_required || h.reboot_result === 'none' || !st.reboot.includes(h.id)) {
+        return { cls: 'rs-none', label: 'Sem reboot', hint: 'Nenhum reinício foi realizado neste servidor.', recommend: null };
       }
-      renderAll();
+      if (h.reboot_result === 'ok') {
+        return {
+          cls: 'rs-ok',
+          label: 'Reboot concluído · serviços OK',
+          hint: h.services.map((s) => s.name).join(' · '),
+          recommend: null,
+        };
+      }
+      const down = h.services.filter((s) => !s.ok).map((s) => s.name);
+      return {
+        cls: 'rs-fail',
+        label: 'Reboot concluído · falhas nos serviços',
+        hint: `Com falha: ${down.join(', ')}`,
+        recommend: 'Recomendado reverter o snapshot',
+      };
+    };
+
+    function viewSnapshot() {
+      const ed = editable();
+      const list = sel();
+      const opts = [['keep', 'Manter'], ['revert', 'Reverter'], ['delete', 'Excluir']];
+      const rows = list.map((h) => {
+        const rs = rebootStatus(h);
+        return `
+          <div class="snap">
+            <div class="host-info">
+              <strong>${esc(h.name)}</strong>
+              <small>${esc(h.snapshot.name)} • ${fmt(h.snapshot.created)}</small>
+              <div class="rs ${rs.cls}">
+                <b>${rs.label}</b>
+                <small>${esc(rs.hint)}</small>
+                ${rs.recommend ? `<em>${rs.recommend}</em>` : ''}
+              </div>
+            </div>
+            <div class="seg">
+              ${opts.map(([k, l]) => `
+                <button type="button" class="seg-b seg-${k}" data-snap="${h.id}" data-val="${k}"
+                  aria-pressed="${st.snap[h.id] === k}" ${ed ? '' : 'disabled'}>${l}</button>`).join('')}
+            </div>
+          </div>`;
+      }).join('');
+      const all = list.every((h) => st.snap[h.id]);
+
+      return approverField()
+        + (ed ? `
+          <div class="bulk">
+            <button type="button" class="link" data-bulk="keep">Manter todos</button>
+            <button type="button" class="link" data-bulk="delete">Excluir todos</button>
+          </div>` : '')
+        + `<div class="list">${rows}</div>`
+        + (ed ? `
+          <div class="actions">
+            <button type="button" class="btn-ok" data-act="ask-snap" ${all && canAct() ? '' : 'disabled'}>Confirmar decisões</button>
+          </div>` : '');
+    }
+
+    const resumoTabela = () => `
+      <table class="table">
+        <thead><tr><th>Servidor</th><th>Reinício</th><th>Snapshot</th></tr></thead>
+        <tbody>${sel().map((h) => `
+          <tr>
+            <td>${esc(h.name)}</td>
+            <td>${esc(rebootStatus(h).label)}</td>
+            <td>${LABEL[st.snap[h.id]] || '—'}</td>
+          </tr>`).join('')}</tbody>
+      </table>`;
+
+    function viewFinal() {
+      if (st.result === 'concluido') {
+        return `
+          <div class="result">
+            <span class="res-icon res-ok">✓</span>
+            <h3>Workflow Finalizado!</h3>
+            <p>Decisões registradas para ${esc(st.approver)} em ${new Date().toLocaleString('pt-BR')}.</p>
+          </div>
+          ${resumoTabela()}
+          <div class="actions"><button type="button" class="btn-ghost" data-act="reset">Reiniciar demonstração</button></div>`;
+      }
+      return approverField()
+        + `<div class="sec-head"><h4>Resumo antes de finalizar</h4></div>`
+        + resumoTabela()
+        + `<div class="actions">
+             <button type="button" class="btn-ok" data-act="finish" ${canAct() ? '' : 'disabled'}>Finalizar workflow</button>
+           </div>`;
+    }
+
+    const viewRejected = () => `
+      <div class="result">
+        <span class="res-icon res-red">✕</span>
+        <h3>Processo Rejeitado</h3>
+        <p>O workflow foi interrompido conforme solicitado.</p>
+      </div>
+      <div class="actions"><button type="button" class="btn-ghost" data-act="reset">Reiniciar demonstração</button></div>`;
+
+    function modal() {
+      if (!st.modal) return '';
+      const m = {
+        aprovado: {
+          t: 'Confirmar aprovação', ok: 'btn-ok',
+          b: `<p><b>Aprovador:</b> ${esc(st.approver)}</p>
+              <p><b>Ação:</b> aprovar atualização</p>
+              <p><b>Servidores:</b> ${st.selected.length}</p>
+              <ul>${sel().map((h) => `<li>${esc(h.name)}</li>`).join('')}</ul>`,
+        },
+        recusado: {
+          t: 'Confirmar rejeição', ok: 'btn-rej',
+          b: '<p><b>Ação:</b> rejeitar processo completo</p>',
+        },
+        snap: {
+          t: 'Confirmar decisões', ok: 'btn-ok',
+          b: `<ul>${sel().map((h) => `<li>${esc(h.name)}: <b>${LABEL[st.snap[h.id]]}</b></li>`).join('')}</ul>`,
+        },
+      }[st.modal];
+      return `
+        <div class="overlay">
+          <div class="modal">
+            <h4>${m.t}</h4>
+            <div class="mbody">${m.b}</div>
+            <div class="actions">
+              <button type="button" class="btn-ghost" data-act="cancel">Cancelar</button>
+              <button type="button" class="${m.ok}" data-act="ok">Confirmar</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      renderPhases();
+      const views = [viewUpdate, viewReboot, viewSnapshot, viewFinal];
+      const body = st.result === 'recusado' ? viewRejected() : views[st.phase]();
+      view.innerHTML = body + modal();
+    }
+
+    function confirm() {
+      if (st.modal === 'aprovado') {
+        st.reboot = sel().filter((h) => h.reboot_required).map((h) => h.id);
+        st.reached = 1; st.phase = 1;
+      } else if (st.modal === 'recusado') {
+        st.result = 'recusado';
+      } else if (st.modal === 'snap') {
+        st.reached = 3; st.phase = 3;
+      }
+      st.modal = null;
+    }
+
+    function reset() {
+      Object.assign(st, {
+        phase: 0, reached: 0, approver: '', selected: [], reboot: [],
+        snap: {}, expanded: [], modal: null, result: null,
+      });
+      render();
+    }
+
+    function handleAct(a) {
+      switch (a) {
+        case 'toggle-all':
+          st.selected = st.selected.length === hosts.length ? [] : hosts.map((h) => h.id);
+          break;
+        case 'reject': st.modal = 'recusado'; break;
+        case 'ask-approve': st.modal = 'aprovado'; break;
+        case 'next-reboot': st.reached = 2; st.phase = 2; break;
+        case 'ask-snap': st.modal = 'snap'; break;
+        case 'cancel': st.modal = null; break;
+        case 'ok': confirm(); break;
+        case 'finish': st.result = 'concluido'; break;
+        case 'reset': reset(); return;
+      }
+      render();
+    }
+
+    phasesEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go]');
+      if (!b || b.disabled) return;
+      st.phase = Number(b.dataset.go);
+      st.modal = null;
+      render();
     });
-    renderAll();
+
+    view.addEventListener('click', (e) => {
+      const t = e.target;
+
+      const exp = t.closest('[data-expand]');
+      if (exp) { toggle(st.expanded, exp.dataset.expand); return render(); }
+
+      const row = t.closest('[data-row]');
+      if (row && editable()) { toggle(st.selected, row.dataset.row); return render(); }
+
+      const rb = t.closest('[data-reboot]');
+      if (rb && editable()) { toggle(st.reboot, rb.dataset.reboot); return render(); }
+
+      const snap = t.closest('[data-snap]');
+      if (snap && editable()) { st.snap[snap.dataset.snap] = snap.dataset.val; return render(); }
+
+      const bulk = t.closest('[data-bulk]');
+      if (bulk && editable()) {
+        sel().forEach((h) => { st.snap[h.id] = bulk.dataset.bulk; });
+        return render();
+      }
+
+      const act = t.closest('[data-act]');
+      if (!act || act.disabled) return;
+      handleAct(act.dataset.act);
+    });
+
+    view.addEventListener('input', (e) => {
+      if (!e.target.matches('[data-approver]')) return;
+      st.approver = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const input = view.querySelector('[data-approver]');
+      if (input) { input.focus(); input.setSelectionRange(pos, pos); }
+    });
+
+    render();
   })();
 </script>
 
 <style is:global>
-  .approval-demo { margin-top: 8px; }
-  .demo-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .demo-tab { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font: inherit; color: var(--ink); }
-  .demo-tab small { display: block; color: var(--muted); font-size: 12px; }
-  .demo-tab.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .demo-tab:disabled { opacity: .45; cursor: not-allowed; }
-  .demo-num { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--line); font-size: 13px; font-weight: 700; }
-  .demo-tab.is-done .demo-num { background: var(--accent); color: #fff; }
-  .demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
-  .demo-panel, .demo-side { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
-  .demo-side { position: sticky; top: 20px; }
-  .demo-head p { margin: 0 0 14px; font-size: 14px; }
-  .demo-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
-  .demo-field input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink); }
-  .demo-list { display: grid; gap: 10px; }
-  .demo-host, .demo-host-row, .demo-snap { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
-  .demo-host.is-on, .demo-host-row.is-on { border-color: var(--accent); background: var(--accent-soft); }
-  .demo-host-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; cursor: pointer; }
-  .demo-host-info strong { display: block; }
-  .demo-host-info small { color: var(--muted); font-size: 12px; }
-  .demo-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #eef1ee; color: #4b5650; }
-  .pill-crit { background: #fbe9e7; color: var(--danger); }
-  .pill-warn { background: #fdf1de; color: var(--warn); }
-  .demo-vulns { margin-top: 10px; font-size: 13px; }
-  .demo-vulns summary { cursor: pointer; color: var(--accent); font-weight: 600; }
-  .demo-vulns ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
-  .demo-vulns li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
-  .qid { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
-  .sev { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 6px; }
-  .sev-5 { background: #fbe9e7; color: var(--danger); }
-  .sev-4 { background: #fdf1de; color: var(--warn); }
-  .sev-3 { background: #eef1ee; color: #4b5650; }
-  .demo-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; margin-top: 18px; }
-  .btn-primary, .btn-ghost { padding: 10px 16px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .btn-primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
-  .btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-  .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
-  .demo-actions .btn-ghost { margin-right: auto; }
-  .demo-seg { display: flex; gap: 6px; }
-  .seg { padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); font: inherit; font-size: 13px; cursor: pointer; }
-  .seg[aria-pressed="true"] { color: #fff; border-color: transparent; }
-  .seg-keep[aria-pressed="true"] { background: var(--accent); }
-  .seg-revert[aria-pressed="true"] { background: #b5842b; }
-  .seg-delete[aria-pressed="true"] { background: var(--danger); }
-  .demo-snap { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .demo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .demo-table th, .demo-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
-  .demo-table th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
-  .ok { color: var(--accent); font-weight: 600; }
-  .demo-done { margin: 16px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 14px; }
-  .demo-progress { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 16px; }
-  .demo-progress span { display: block; height: 100%; background: var(--accent); }
-  .demo-kv { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; margin: 0; font-size: 13px; }
-  .demo-kv dt { color: var(--muted); }
-  .demo-kv dd { margin: 0; font-weight: 600; text-align: right; }
-  .demo-tally { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
-  .demo-note { font-size: 12px; color: var(--muted); margin-top: 14px; }
-  @media (max-width: 900px) {
-    .demo-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .demo-grid { grid-template-columns: 1fr; }
-    .demo-side { position: static; }
+  .app {
+    position: relative; overflow: hidden; background: #000; color: #fff;
+    border-radius: 16px; padding: 28px; font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.5;
+
+    & .app-status { display: flex; justify-content: flex-end; }
+    & .pill-ok {
+      font-size: 12px; padding: 4px 12px; border-radius: 999px;
+      background: rgba(34, 197, 94, .15); color: #4ade80; border: 1px solid rgba(34, 197, 94, .3);
+    }
+    & .app-head { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0 22px; text-align: left; }
+    & .app-icon {
+      display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+      background: #f97316; color: #fff; font-weight: 800; font-size: 22px;
+    }
+    & .app-head h3 { margin: 0; font-size: 22px; color: #fff; font-weight: 700; letter-spacing: 0; }
+    & .app-sub { margin: 2px 0 0; font-size: 13px; color: #9ca3af; }
+
+    & .phases { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    & .phase {
+      display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px;
+      border-radius: 10px; background: #1f2937; border: 1px solid #374151; color: #9ca3af;
+      font: inherit; font-size: 13px; cursor: pointer;
+    }
+    & .phase.is-on { border-color: #f97316; color: #fff; background: rgba(249, 115, 22, .1); }
+    & .phase:disabled { opacity: .4; cursor: not-allowed; }
+    & .phase-n {
+      display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+      background: #374151; font-size: 12px; font-weight: 700;
+    }
+    & .phase.is-on .phase-n { background: #f97316; }
+
+    & .box {
+      position: relative; background: #1f2937; border: 1px solid #374151;
+      border-radius: 16px; padding: 26px;
+    }
+    & .field { display: grid; gap: 6px; font-size: 14px; color: #d1d5db; margin-bottom: 20px; }
+    & .field input {
+      padding: 12px 16px; background: #374151; border: 1px solid #4b5563; border-radius: 8px;
+      color: #fff; font: inherit;
+    }
+    & .field input::placeholder { color: #9ca3af; }
+    & .field input:focus { outline: none; border-color: #f97316; box-shadow: 0 0 0 2px rgba(249, 115, 22, .2); }
+    & .field input:disabled { opacity: .6; }
+
+    & .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    & .sec-head h4 { margin: 0; font-size: 18px; color: #fff; font-weight: 600; }
+    & .link { background: none; border: 0; color: #f97316; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+    & .bulk { display: flex; gap: 16px; justify-content: flex-end; margin-bottom: 10px; }
+
+    & .list { display: grid; gap: 12px; }
+    & .host { border: 2px solid #4b5563; border-radius: 10px; background: #374151; transition: border-color .15s; }
+    & .host.is-on { border-color: #f97316; background: rgba(249, 115, 22, .1); }
+    & .host-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; cursor: pointer; }
+    & .check { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 4px; border: 2px solid #6b7280; background: #4b5563; }
+    & .check.on { background: #f97316; border-color: #f97316; }
+    & .host-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    & .host-info strong { color: #fff; font-weight: 600; }
+    & .host-info small { color: #9ca3af; font-size: 13px; }
+    & .vcount { color: #f87171; font-size: 14px; font-weight: 500; white-space: nowrap; }
+    & .chev { background: none; border: 0; color: #f97316; font-size: 18px; cursor: pointer; padding: 0 4px; }
+
+    & .vulns { border-top: 1px solid #4b5563; background: rgba(31, 41, 55, .5); padding: 14px 16px; display: grid; gap: 10px; }
+    & .vuln { background: #374151; border-radius: 8px; padding: 12px; }
+    & .vuln-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+    & .vuln p { margin: 0; color: #e5e7eb; font-size: 14px; line-height: 1.5; }
+    & .qid { font: 12px ui-monospace, Consolas, monospace; color: #9ca3af; }
+    & .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; color: #fff; font-weight: 600; }
+    & .b-active { background: #ef4444; }
+    & .b-new { background: #f97316; }
+    & .b-fixed { background: #22c55e; }
+    & .sev { font-size: 12px; font-weight: 600; }
+    & .s-5 { color: #f87171; }
+    & .s-4 { color: #fb923c; }
+
+    & .notice {
+      margin-top: 16px; padding: 12px 14px; border: 1px solid rgba(249, 115, 22, .3);
+      background: rgba(249, 115, 22, .1); border-radius: 8px; color: #fb923c; font-size: 14px;
+    }
+    & .tag-red { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(239, 68, 68, .2); color: #fca5a5; white-space: nowrap; }
+    & .tag-green { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(34, 197, 94, .2); color: #86efac; white-space: nowrap; }
+
+    & .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    & .stat { background: #374151; border-radius: 10px; padding: 16px; text-align: center; }
+    & .stat b { display: block; font-size: 26px; color: #fff; }
+    & .stat span { font-size: 13px; color: #9ca3af; }
+    & .stat-red { background: rgba(239, 68, 68, .1); border: 1px solid rgba(239, 68, 68, .3); }
+    & .stat-red b { color: #f87171; }
+    & .stat-red span { color: #fca5a5; }
+    & .stat-or { background: rgba(249, 115, 22, .1); border: 1px solid rgba(249, 115, 22, .3); }
+    & .stat-or b { color: #fb923c; }
+    & .stat-or span { color: #fdba74; }
+
+    & .snap {
+      display: flex; justify-content: space-between; gap: 14px; align-items: center; flex-wrap: wrap;
+      padding: 14px 16px; background: #374151; border-radius: 10px;
+    }
+    & .seg { display: flex; gap: 6px; }
+    & .seg-b {
+      font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 7px;
+      border: 1px solid #4b5563; background: #4b5563; color: #e5e7eb; cursor: pointer;
+    }
+    & .seg-b[aria-pressed="true"] { color: #fff; border-color: transparent; }
+    & .seg-keep[aria-pressed="true"] { background: #22c55e; }
+    & .seg-revert[aria-pressed="true"] { background: #eab308; }
+    & .seg-delete[aria-pressed="true"] { background: #ef4444; }
+
+    & .rs { margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: grid; gap: 2px; font-size: 13px; }
+    & .rs b { font-weight: 600; }
+    & .rs small { color: inherit; opacity: .85; }
+    & .rs em { font-style: normal; font-weight: 600; margin-top: 4px; }
+    & .rs-none { background: rgba(156, 163, 175, .12); color: #d1d5db; }
+    & .rs-ok { background: rgba(34, 197, 94, .12); color: #86efac; }
+    & .rs-fail { background: rgba(239, 68, 68, .14); color: #fca5a5; }
+    & .rs-fail em { color: #f87171; }
+
+    & .table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+    & .table th, & .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #4b5563; color: #e5e7eb; }
+    & .table th { color: #9ca3af; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+
+    & .result { text-align: center; padding: 12px 0 18px; }
+    & .res-icon {
+      display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+      font-size: 30px; color: #fff; margin-bottom: 12px;
+    }
+    & .res-ok { background: #22c55e; }
+    & .res-red { background: #ef4444; }
+    & .result h3 { color: #fff; font-size: 24px; margin: 0 0 8px; }
+    & .result p { color: #9ca3af; font-size: 14px; margin: 0; }
+
+    & .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+    & .btn-ok, & .btn-rej, & .btn-ghost {
+      font: inherit; font-weight: 600; font-size: 15px; padding: 12px 26px;
+      border-radius: 999px; cursor: pointer; border: 1px solid transparent; color: #fff;
+    }
+    & .btn-ok { background: #f97316; }
+    & .btn-ok:hover:not(:disabled) { background: #ea580c; }
+    & .btn-rej { background: #4b5563; border-color: #6b7280; }
+    & .btn-rej:hover:not(:disabled) { background: #374151; }
+    & .btn-ghost { background: transparent; border-color: #4b5563; color: #d1d5db; }
+    & .btn-ok:disabled, & .btn-rej:disabled, & .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
+
+    & .overlay {
+      position: absolute; inset: 0; background: rgba(0, 0, 0, .6); display: grid;
+      place-items: center; padding: 20px; z-index: 5;
+    }
+    & .modal {
+      width: 100%; max-width: 420px; background: #1f2937; border: 1px solid #374151;
+      border-radius: 16px; padding: 26px; box-shadow: 0 25px 50px rgba(0, 0, 0, .5);
+    }
+    & .modal h4 { margin: 0 0 14px; color: #fff; font-size: 19px; text-align: center; }
+    & .mbody { background: #374151; border-radius: 10px; padding: 14px 16px; font-size: 14px; color: #e5e7eb; }
+    & .mbody p { margin: 0 0 6px; color: #e5e7eb; }
+    & .mbody ul { margin: 6px 0 0; padding-left: 18px; color: #d1d5db; }
+    & .modal .actions { margin-top: 18px; }
+
+    & .app-foot { text-align: center; color: #6b7280; font-size: 12px; margin: 18px 0 0; }
+
+    @media (max-width: 640px) {
+      & .phases { grid-template-columns: repeat(2, 1fr); }
+      & .stats { grid-template-columns: 1fr; }
+    }
   }
 </style>

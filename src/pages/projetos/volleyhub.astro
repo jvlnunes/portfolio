@@ -1,0 +1,45 @@
+---
+import ProjectLayout from '../../layouts/ProjectLayout.astro';
+const live = 'https://volleyhub.web.app';
+---
+<ProjectLayout
+  eyebrow="Projeto · Web · Gestão esportiva"
+  title="Volleyhub"
+  summary="Plataforma de gestão esportiva disponível na web e no Android. A API roda em containers na AWS, com domínio próprio via DuckDNS."
+  stacks={['TypeScript', 'NestJS', 'Next.js', 'PostgreSQL', 'Docker', 'AWS', 'Android']}
+  live={live}
+  flow={[
+    { name: 'Interface', text: 'Aplicação em Next.js, publicada na web, onde organizadores e participantes acessam os torneios.' },
+    { name: 'API', text: 'Serviço REST em NestJS concentra as regras de torneios, equipes e partidas.' },
+    { name: 'Banco de dados', text: 'PostgreSQL guarda a modelagem relacional das competições.' },
+    { name: 'Infraestrutura', text: 'Containers Docker executados na AWS, prontos para escalar conforme a demanda.' },
+  ]}
+  integrations={[
+    { name: 'NestJS', role: 'API REST', text: 'Módulos separados por domínio, com validação de entrada e camadas de serviço.' },
+    { name: 'PostgreSQL', role: 'Persistência', text: 'Modelagem relacional para torneios, equipes, partidas e resultados.' },
+    { name: 'AWS', role: 'Infraestrutura', text: 'EC2 para a API, S3 e Amplify para o front, Lambda para funções pontuais e DuckDNS para o domínio.' },
+    { name: 'Firebase', role: 'Hospedagem web', text: 'Publicação da versão web em volleyhub.web.app.' },
+    { name: 'Android (APK)', role: 'Mobile', text: 'Versão mobile empacotada como APK, consumindo a mesma API.' },
+  ]}
+  howTo={[
+    'Abra a aplicação pelo botão Abrir aplicação ou pela demonstração abaixo.',
+    'Navegue pelo painel e explore a criação e o acompanhamento de torneios.',
+    'Se a demonstração não carregar dentro da página, use o link para abrir em outra aba.',
+  ]}
+>
+  <iframe
+    class="frame"
+    src={live}
+    title="Aplicação Volleyhub"
+    loading="lazy"
+    style="height: 820px"
+  ></iframe>
+  <p class="fallback">
+    Se a área acima aparecer em branco, o site pode não permitir exibição dentro de outras páginas.
+    Nesse caso, use o botão “Abrir aplicação”.
+  </p>
+</ProjectLayout>
+
+<style>
+  .fallback { margin-top: 12px; font-size: 13px; color: var(--muted); }
+</style>

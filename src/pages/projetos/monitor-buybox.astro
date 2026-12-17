@@ -1,137 +1,37 @@
 ---
-import Base from '../../layouts/Base.astro';
+import ProjectLayout from '../../layouts/ProjectLayout.astro';
 import { withBase } from '../../lib/paths';
-
-const demo = withBase('demos/monitor-buybox/index.html');
-const flow = [
-  { name: 'Coletores', sub: 'Python · uma rotina por marketplace' },
-  { name: 'API', sub: 'FastAPI · diagnóstico e detalhes' },
-  { name: 'PostgreSQL', sub: 'snapshots a cada coleta' },
-  { name: 'Painel', sub: 'JavaScript modular, sem framework' },
-];
-const integrations = [
-  { name: 'Mercado Livre', text: 'Estado da Buy Box, preço para vencer, catálogo, motivos de bloqueio e campanhas, por conta (MG, ES e CE).' },
-  { name: 'Amazon', text: 'Vencedor da Buy Box, top de ofertas, taxas estimadas e métricas de vendas e tráfego por ASIN.' },
-  { name: 'Shopee', text: 'Preço, estoque, vendas e visualizações por anúncio e variação.' },
-];
 ---
-<Base
-  title="Monitor de Buybox | João Victor"
-  description="Painel que acompanha preço, Buy Box, estoque e margem em Mercado Livre, Amazon e Shopee."
+<ProjectLayout
+  eyebrow="Projeto · Dados · Marketplaces"
+  title="Monitor de Buybox"
+  summary="Acompanhamento de preço, Buy Box, estoque e margem em Mercado Livre, Amazon e Shopee, com histórico de coletas por produto."
+  stacks={['Python', 'FastAPI', 'PostgreSQL', 'JavaScript', 'Integrações REST']}
+  flow={[
+    { name: 'Coletores', text: 'Uma rotina por marketplace consulta preço, estoque e Buy Box, a cada 30 minutos.' },
+    { name: 'API', text: 'FastAPI entrega o diagnóstico de cada anúncio e os detalhes de ofertas e histórico.' },
+    { name: 'PostgreSQL', text: 'Cada coleta vira um snapshot, o que permite calcular variações de 24 horas e de 7 dias.' },
+    { name: 'Painel', text: 'JavaScript modular, sem framework, com filtros, agrupamento por SKU e gráficos em SVG.' },
+  ]}
+  integrations={[
+    { name: 'Mercado Livre', role: 'Marketplace', text: 'Estado da Buy Box, preço para vencer, catálogo, motivos de bloqueio e campanhas, por conta (MG, ES e CE).' },
+    { name: 'Amazon', role: 'Marketplace', text: 'Vencedor da Buy Box, top de ofertas, taxas estimadas e métricas de vendas e tráfego por ASIN.' },
+    { name: 'Shopee', role: 'Marketplace', text: 'Preço, estoque, vendas e visualizações por anúncio e variação.' },
+  ]}
+  howTo={[
+    'Use a busca para encontrar um produto por nome, marca, EAN ou SKU.',
+    'Filtre por situação (vencendo, perdendo ou demais anúncios) e por marketplace.',
+    'Alterne entre Por anúncio e Por SKU para ver o mesmo produto de duas formas.',
+    'Clique em um produto para abrir os detalhes: ofertas, preços, campanhas e histórico.',
+    'Use Ver histórico completo para analisar a evolução de preço por coleta.',
+  ]}
 >
-  <section class="container" style="padding-top:96px">
-    <p class="eyebrow">Projeto · Dados · Marketplaces</p>
-    <h1>Monitor de Buybox</h1>
-    <p style="max-width:680px;font-size:17px">
-      Um painel que reúne preço, disputa de Buy Box, estoque e margem de anúncios em três marketplaces,
-      com histórico de coletas para acompanhar a evolução de cada produto.
-    </p>
-    <div class="tags">
-      <span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">PostgreSQL</span>
-      <span class="tag">JavaScript</span><span class="tag">Integrações REST</span>
-    </div>
-    <div class="actions">
-      <a class="btn btn-primary" href="#demo">Testar a demo</a>
-      <a class="btn" href={demo} target="_blank" rel="noreferrer">Abrir em tela cheia</a>
-    </div>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Problema</p>
-    <h2>Saber quem está na Buy Box, por quanto e com que margem</h2>
-    <p style="max-width:720px">
-      Quem vende o mesmo produto em vários marketplaces precisa responder, a cada coleta, três perguntas:
-      quem está vencendo, qual a diferença de preço para o vencedor e se ainda existe margem para disputar.
-      Essas respostas costumam estar espalhadas em painéis diferentes e sem histórico.
-    </p>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Arquitetura</p>
-    <h2>Do coletor ao painel</h2>
-    <div class="flow" aria-label="Fluxo de dados">
-      {flow.map((node, i) => (
-        <div style="display:contents">
-          <div class="flow-node">{node.name}<small>{node.sub}</small></div>
-          {i < flow.length - 1 && <span class="flow-arrow">→</span>}
-        </div>
-      ))}
-    </div>
-    <div class="grid grid-3" style="margin-top:28px">
-      {integrations.map((item) => (
-        <article class="step-card">
-          <p class="eyebrow" style="margin-bottom:6px">Integração</p>
-          <h3>{item.name}</h3>
-          <p>{item.text}</p>
-        </article>
-      ))}
-    </div>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Destaque técnico</p>
-    <h2>Regra de disputa como função pura</h2>
-    <p style="max-width:720px">
-      Cada anúncio recebe um estado de disputa a partir do estoque, do status da Buy Box, do vencedor, dos preços
-      e dos motivos informados pela API. A regra está isolada em um módulo sem dependências de interface, o que
-      permite testá-la sem subir o painel.
-    </p>
-    <pre class="code"><code>{`if (d.stock === 0) return { state: 'sem_estoque', gap };
-
-if (d.winnerId === d.itemId || d.ownBuyboxActive
-    || (d.status === 'winning' && !d.winnerId)) {
-  return { state: 'ganhando', gap };
-}
-
-if (d.semCatalogoVenda) return { state: 'nao_listado_ativo', gap };
-
-if (temMotivo(d.reason, MOTIVO_SAUDE)) return { state: 'bloqueado_saude', gap };`}</code></pre>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Margem</p>
-    <h2>Margem calculada por marketplace</h2>
-    <p style="max-width:720px">
-      A margem considera custo, comissão, frete, DIFAL, rebate e campanhas de cada canal. No Mercado Livre, a fórmula aplicada é:
-    </p>
-    <pre class="code"><code>{`margem = 1 − custo ÷ (preço − taxa fixa − frete COP) − comissão efetiva − taxas fixas − DIFAL`}</code></pre>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Decisões</p>
-    <h2>Por que foi feito assim</h2>
-    <div class="grid grid-2">
-      <article class="step-card">
-        <h3>Histórico por coleta</h3>
-        <p>Cada coleta vira um snapshot. Variações de 24 horas e de 7 dias são calculadas sobre esse histórico.</p>
-      </article>
-      <article class="step-card">
-        <h3>Visão por anúncio ou por SKU</h3>
-        <p>O painel permite agrupar por SKU ou olhar cada anúncio separadamente.</p>
-      </article>
-      <article class="step-card">
-        <h3>Gráficos sem biblioteca</h3>
-        <p>Os gráficos são SVG gerados no próprio código, com escala de eixo e tooltip.</p>
-      </article>
-      <article class="step-card">
-        <h3>Demo com dados sintéticos</h3>
-        <p>A demonstração carrega um JSON fictício no navegador, sem API, banco ou credenciais.</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="container section" id="demo">
-    <p class="eyebrow">Demonstração</p>
-    <h2>Explore o painel</h2>
-    <p style="max-width:680px">
-      Busque produtos, filtre por situação e marketplace, e abra um anúncio para ver ofertas, preços e histórico.
-    </p>
-    <iframe
-      src={demo}
-      title="Demonstração do Monitor de Buybox"
-      loading="lazy"
-      style="width:100%;height:880px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-top:16px"
-    ></iframe>
-  </section>
-</Base>
+  <iframe
+    class="frame"
+    src={withBase('demos/monitor-buybox/index.html')}
+    title="Demonstração do Monitor de Buybox"
+    loading="lazy"
+    style="height: 900px"
+  ></iframe>
+</ProjectLayout>
 

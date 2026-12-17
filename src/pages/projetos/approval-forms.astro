@@ -1,108 +1,32 @@
 ---
-import Base from '../../layouts/Base.astro';
+import ProjectLayout from '../../layouts/ProjectLayout.astro';
 import ApprovalDemo from '../../components/ApprovalDemo.astro';
-
-const phases = [
-  { title: 'Atualização', text: 'Seleção dos servidores com vulnerabilidades de severidade 4 ou superior.', next: 'Gera a solicitação da fase seguinte só com os servidores aprovados.' },
-  { title: 'Reinício', text: 'Os servidores que exigem reinício vêm marcados. O aprovador confirma quais reiniciar.', next: 'Registra a decisão e avança o workflow para a revisão de snapshots.' },
-  { title: 'Snapshots', text: 'Para cada servidor, o aprovador decide se mantém, reverte ou exclui o snapshot de backup criado antes da atualização.', next: 'Envia as decisões por servidor para a etapa final.' },
-  { title: 'Fechamento', text: 'Resumo consolidado de tudo o que foi decidido, antes de encerrar o workflow.', next: 'Encerra a solicitação e libera o Ansible para executar as ações aprovadas.' },
-];
-
-const integrations = [
-  { name: 'Redis', role: 'Estado entre as fases', text: 'Cada solicitação é uma chave com o template atual e os dados da etapa. Ao aprovar, o backend cria uma nova chave para a fase seguinte, o que mantém cada etapa isolada e rastreável.' },
-  { name: 'FastAPI', role: 'API de aprovação', text: 'Duas rotas concentram o fluxo: leitura da solicitação e envio da decisão. Os corpos das requisições são validados com Pydantic antes de tocar no estado.' },
-  { name: 'AWX / Ansible', role: 'Gate de execução', text: 'A aprovação funciona como portão do workflow: o backend consulta os approvals pendentes no AWX e executa approve ou deny conforme a decisão humana.' },
-  { name: 'React + TypeScript', role: 'Interface por fase', text: 'Cada fase é um componente próprio, com tratamento de erro e confirmação antes de qualquer envio. O cliente HTTP é centralizado em um único módulo.' },
-];
 ---
-<Base
-  title="Formulário de Aprovação de Atualizações | João Victor"
-  description="Fluxo de aprovação em quatro fases para atualizações de segurança, com Redis, FastAPI e integração com AWX/Ansible."
+<ProjectLayout
+  eyebrow="Projeto · Automação · Integrações"
+  title="Interface de Controle e Aprovação"
+  summary="Fluxo em quatro fases em que um responsável aprova cada decisão antes que o Ansible altere servidores: quais atualizar, quando reiniciar e o que fazer com o snapshot de backup."
+  stacks={['Python', 'FastAPI', 'Redis', 'React', 'TypeScript', 'Ansible AWX']}
+  flow={[
+    { name: 'Atualização', text: 'Seleção dos servidores com vulnerabilidades de severidade 4 ou superior. Ao aprovar, a próxima fase recebe só os servidores escolhidos.' },
+    { name: 'Reinício', text: 'Os servidores que exigem reinício já vêm marcados. O aprovador confirma quais serão reiniciados.' },
+    { name: 'Snapshots', text: 'Para cada servidor: manter, reverter ou excluir o snapshot criado antes da atualização.' },
+    { name: 'Fechamento', text: 'Resumo consolidado do que foi decidido. Ao finalizar, o workflow libera o Ansible para executar as ações.' },
+  ]}
+  integrations={[
+    { name: 'Redis', role: 'Estado entre fases', text: 'Cada solicitação é uma chave com o template e os dados da etapa. Ao aprovar, o backend cria uma chave nova para a fase seguinte.' },
+    { name: 'FastAPI', role: 'API de aprovação', text: 'Duas rotas concentram o fluxo: leitura da solicitação e envio da decisão. Os corpos são validados com Pydantic antes de tocar no estado.' },
+    { name: 'AWX / Ansible', role: 'Gate de execução', text: 'O backend consulta os approvals pendentes no AWX e executa approve ou deny conforme a decisão humana.' },
+    { name: 'React + TypeScript', role: 'Interface por fase', text: 'Cada fase é um componente próprio, com confirmação antes de qualquer envio.' },
+  ]}
+  howTo={[
+    'Digite o nome do aprovador. Sem ele, os botões de ação ficam desabilitados.',
+    'Na fase Atualização, clique nos servidores para selecioná-los e use a seta para ver as vulnerabilidades.',
+    'Clique em Aprovar Selecionados e confirme na janela.',
+    'Na fase Reinício, ajuste os reinícios e clique em Aprovar Reinício.',
+    'Na fase Snapshots, escolha manter, reverter ou excluir para cada servidor e confirme.',
+    'Revise o resumo na fase Fechamento e clique em Finalizar workflow.',
+  ]}
 >
-  <section class="container" style="padding-top:96px">
-    <p class="eyebrow">Projeto · Automação · Integrações</p>
-    <h1>Formulário de Aprovação de Atualizações</h1>
-    <p class="lead">
-      Um fluxo em quatro fases em que um responsável aprova cada decisão antes que o Ansible altere servidores:
-      quais atualizar, quando reiniciar e o que fazer com o snapshot de backup.
-    </p>
-    <div class="tags">
-      <span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">Redis</span>
-      <span class="tag">React</span><span class="tag">TypeScript</span><span class="tag">Ansible AWX</span>
-    </div>
-    <div class="actions">
-      <a class="btn btn-primary" href="#demo">Testar o fluxo</a>
-      <a class="btn" href="https://github.com/jvlnunes/portfolio" target="_blank" rel="noreferrer">Código</a>
-    </div>
-  </section>
-
-  <section class="container section">
-    <div class="section-head">
-      <p class="eyebrow">Problema</p>
-      <h2>Decisões de atualização precisam de contexto e de registro</h2>
-    </div>
-    <div class="read">
-      <p>
-        Atualizar servidores sem aprovação formal é arriscado, e aprovar sem ver as vulnerabilidades, o reinício
-        pendente e a existência de um snapshot leva a decisões incompletas.
-      </p>
-      <p>
-        Como no relatório original, só entram vulnerabilidades de severidade 4 ou superior. O que é alto ou crítico
-        define a necessidade de ação; o restante fica fora da tela de decisão.
-      </p>
-    </div>
-  </section>
-
-  <section class="container section">
-    <div class="section-head">
-      <p class="eyebrow">Fluxo</p>
-      <h2>As quatro fases</h2>
-    </div>
-    <div class="grid grid-4">
-      {phases.map((phase, i) => (
-        <article class="card">
-          <p class="eyebrow">Fase {i + 1}</p>
-          <h3>{phase.title}</h3>
-          <p style="margin-bottom:14px">{phase.text}</p>
-          <p class="muted" style="font-size:13px;margin:0"><strong>Ao confirmar:</strong> {phase.next}</p>
-        </article>
-      ))}
-    </div>
-    <div class="flow" aria-label="Arquitetura">
-      <div class="flow-node"><strong>Interface React</strong><small>uma tela por fase</small></div>
-      <div class="flow-node"><strong>FastAPI</strong><small>leitura e envio da decisão</small></div>
-      <div class="flow-node"><strong>Redis</strong><small>estado por solicitação</small></div>
-      <div class="flow-node"><strong>AWX</strong><small>approve / deny</small></div>
-      <div class="flow-node"><strong>Ansible</strong><small>execução dos playbooks</small></div>
-    </div>
-  </section>
-
-  <section class="container section">
-    <div class="section-head">
-      <p class="eyebrow">Integrações</p>
-      <h2>Como as peças conversam</h2>
-    </div>
-    <div class="grid grid-2">
-      {integrations.map((item) => (
-        <article class="card">
-          <p class="eyebrow">{item.role}</p>
-          <h3>{item.name}</h3>
-          <p>{item.text}</p>
-        </article>
-      ))}
-    </div>
-    <div class="callout">
-      A integração com o AWX está implementada no backend, mas a chamada permanece desativada até a validação em ambiente real.
-    </div>
-  </section>
-
-  <section class="container section" id="demo">
-    <div class="section-head">
-      <p class="eyebrow">Demonstração</p>
-      <h2>Teste o fluxo</h2>
-      <p>Digite o nome do aprovador, escolha servidores e avance pelas quatro fases.</p>
-    </div>
-    <ApprovalDemo />
-  </section>
-</Base>
+  <ApprovalDemo />
+</ProjectLayout>

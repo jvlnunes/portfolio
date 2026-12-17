@@ -2,19 +2,66 @@
 import Base from '../layouts/Base.astro';
 import { withBase } from '../lib/paths';
 const projects = [
-  { title: 'Formulário de Aprovação de Atualizações', href: withBase('projetos/approval-forms/'), summary: 'Fluxo de aprovação em quatro fases para atualizações de servidores, com Redis, FastAPI e integração com AWX/Ansible.', tags: ['Python', 'FastAPI', 'Redis', 'React', 'Ansible'], status: 'Demo' },
-  { title: 'Monitor de Buybox', href: withBase('projetos/monitor-buybox/'), summary: 'Acompanhamento de preço, Buy Box, estoque e margem em Mercado Livre, Amazon e Shopee, com histórico de coletas.', tags: ['Python', 'FastAPI', 'PostgreSQL', 'JavaScript'], status: 'Demo' },
-  { title: 'MAR — Monitoramento Portuário', href: withBase('legacy/projeto-mar.html'), summary: 'Backend que processa vídeo em tempo real para apoiar a atracação no Porto do Pecém.', tags: ['Python', 'Visão computacional'] },
-  { title: 'Volleyhub — Gestão Esportiva', href: withBase('legacy/projeto-volleyhub.html'), summary: 'Plataforma de gestão de torneios com API REST, PostgreSQL e infraestrutura na AWS.', tags: ['TypeScript', 'NestJS', 'Next.js', 'AWS'] },
+  {
+    title: 'Interface de Controle e Aprovação',
+    href: withBase('projetos/approval-forms/'),
+    summary: 'Automação para atualização de servidores em massa, com aprovação em quatro fases, integração com Redis, FastAPI e AWX/Ansible.',
+    tags: ['Python', 'FastAPI', 'Redis', 'React', 'Ansible'],
+    status: 'Demo',
+  },
+  {
+    title: 'Monitor de Buybox',
+    href: withBase('projetos/monitor-buybox/'),
+    summary: 'Acompanhamento de preço, Buy Box, estoque e margem em Mercado Livre, Amazon e Shopee, com histórico de coletas.',
+    tags: ['Python', 'FastAPI', 'PostgreSQL', 'JavaScript'],
+    status: 'Demo',
+  },
+  {
+    title: 'Volleyhub',
+    href: withBase('projetos/volleyhub/'),
+    summary: 'Plataforma de gestão esportiva disponível na web e no Android, com API em NestJS e infraestrutura na AWS.',
+    tags: ['TypeScript', 'NestJS', 'Next.js', 'AWS', 'Android'],
+    status: 'Online',
+  },
+  {
+    title: 'Monitoramento de Ocupação de Armazéns',
+    href: withBase('projetos/ocupacao-armazens/'),
+    summary: 'TCC 2. Visão computacional com três câmeras fisheye para medir a ocupação de armazéns no Porto do Pecém.',
+    tags: ['Python', 'Visão computacional', 'Fisheye'],
+  },
+  {
+    title: 'MAR — Monitoramento Portuário',
+    href: withBase('projetos/mar/'),
+    summary: 'TCC 1. Backend que processa vídeo em tempo real para apoiar a atracação no Porto do Pecém.',
+    tags: ['Python', 'Visão computacional', 'Multithreading'],
+  },
+  {
+    title: 'Whitelabel de Sócio Torcedor',
+    href: withBase('projetos/socio-torcedor/'),
+    summary: 'Aplicação web e mobile com identidade configurável por clube, para programas de sócio torcedor.',
+    tags: ['Web', 'Mobile'],
+    status: 'Em breve',
+  },
 ];
 ---
 <Base title="João Victor Leandro Nunes | Backend, Dados & Automação" description="Desenvolvedor backend Python e engenharia de dados em Fortaleza.">
   <section class="container" style="padding:120px 0 96px">
-    <p class="eyebrow">Backend · Dados · Automação</p>
-    <h1>Sistemas que conectam dados a decisões.</h1>
+    <div class="intro">
+      <img
+        class="avatar"
+        src={withBase('img/5jpeg.jpg')}
+        alt="Foto de João Victor Leandro Nunes"
+        width="112"
+        height="112"
+      />
+      <div>
+        <p class="eyebrow">Backend · Dados · Automação</p>
+        <h1>Sistemas que conectam dados a decisões.</h1>
+      </div>
+    </div>
     <p class="lead">
-      Engenheiro de Software com mais de 4 anos de experiência em Python, integração de APIs e engenharia de dados.
-      Trabalho com pipelines, serviços backend e ferramentas internas que precisam ser confiáveis.
+      Sou engenheiro de software em Fortaleza. Trabalho com automação, integrações e dados, e meus projetos de
+      visão computacional nasceram no Porto do Pecém.
     </p>
     <div class="actions">
       <a class="btn btn-primary" href="#projetos">Ver projetos</a>

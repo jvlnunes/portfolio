@@ -1,0 +1,163 @@
+---
+import Base from './Base.astro';
+import { withBase } from '../lib/paths';
+
+interface Step { name: string; text: string }
+interface Integration { name: string; role: string; text: string }
+
+interface Props {
+  eyebrow: string;
+  title: string;
+  summary: string;
+  stacks: string[];
+  flow: Step[];
+  integrations: Integration[];
+  howTo: string[];
+  live?: string;
+  repo?: string;
+}
+
+const { eyebrow, title, summary, stacks, flow, integrations, howTo, live, repo } = Astro.props;
+
+const panels = [
+  { id: 'flow', label: 'Fluxo', hint: `${flow.length} etapas do processo` },
+  { id: 'integrations', label: 'Integrações', hint: `${integrations.length} serviços conectados` },
+  { id: 'howto', label: 'Como usar', hint: `${howTo.length} passos para testar` },
+];
+---
+<Base title={`${title} | João Victor`} description={summary}>
+  <section class="container hero">
+    <a class="back" href={withBase('')}>← Projetos</a>
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    <p class="lead">{summary}</p>
+    <div class="tags">
+      {stacks.map((s) => <span class="tag">{s}</span>)}
+    </div>
+    {(live || repo) && (
+      <div class="actions">
+        {live && <a class="btn btn-primary" href={live} target="_blank" rel="noreferrer">Abrir aplicação ↗</a>}
+        {repo && <a class="btn" href={repo} target="_blank" rel="noreferrer">Código ↗</a>}
+      </div>
+    )}
+  </section>
+
+  <section class="container demo" id="demo">
+    <p class="eyebrow">Demonstração</p>
+    <slot />
+  </section>
+
+  <section class="container section">
+    <p class="eyebrow">Sobre o projeto</p>
+    <div class="panels">
+      {panels.map((p) => (
+        <button class="panel" type="button" data-open={p.id}>
+          <span class="panel-label">{p.label}</span>
+          <span class="panel-hint">{p.hint}</span>
+          <span class="panel-arrow" aria-hidden="true">→</span>
+        </button>
+      ))}
+    </div>
+  </section>
+
+  <dialog class="pj-dialog" id="dlg-flow" aria-labelledby="t-flow">
+    <div class="dlg">
+      <header>
+        <h2 id="t-flow">Fluxo</h2>
+        <button class="x" type="button" data-close aria-label="Fechar">✕</button>
+      </header>
+      <ol class="steps">
+        {flow.map((s) => <li><strong>{s.name}</strong><span>{s.text}</span></li>)}
+      </ol>
+    </div>
+  </dialog>
+
+  <dialog class="pj-dialog" id="dlg-integrations" aria-labelledby="t-integrations">
+    <div class="dlg">
+      <header>
+        <h2 id="t-integrations">Integrações</h2>
+        <button class="x" type="button" data-close aria-label="Fechar">✕</button>
+      </header>
+      <ul class="items">
+        {integrations.map((i) => (
+          <li><small>{i.role}</small><strong>{i.name}</strong><span>{i.text}</span></li>
+        ))}
+      </ul>
+    </div>
+  </dialog>
+
+  <dialog class="pj-dialog" id="dlg-howto" aria-labelledby="t-howto">
+    <div class="dlg">
+      <header>
+        <h2 id="t-howto">Como usar</h2>
+        <button class="x" type="button" data-close aria-label="Fechar">✕</button>
+      </header>
+      <ol class="steps">
+        {howTo.map((step) => <li><span>{step}</span></li>)}
+      </ol>
+    </div>
+  </dialog>
+</Base>
+
+<style>
+  .hero { padding-top: 96px; }
+  .back { font-size: 14px; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  .hero h1 { margin-top: 28px; }
+  .demo { padding-top: 72px; }
+  .demo .eyebrow { margin-bottom: 18px; }
+
+  .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .panel {
+    position: relative; text-align: left; padding: 24px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    font: inherit; color: var(--ink); transition: border-color .15s;
+  }
+  .panel:hover { border-color: var(--muted); }
+  .panel-label { display: block; font-size: 18px; font-weight: 620; }
+  .panel-hint { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .panel-arrow { position: absolute; right: 22px; bottom: 20px; color: var(--muted); }
+
+  .pj-dialog {
+    width: min(680px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line);
+    border-radius: 14px; background: var(--surface); color: var(--ink);
+  }
+  .pj-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  .dlg { padding: 28px 30px; }
+  .dlg header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .dlg h2 { margin: 0; font-size: 22px; }
+  .x { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; }
+
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li {
+    counter-increment: s; position: relative; display: grid; gap: 4px;
+    padding: 16px 0 16px 48px; border-top: 1px solid var(--line);
+  }
+  .steps li::before {
+    content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 17px;
+    font: 500 13px ui-monospace, Consolas, monospace; color: var(--accent);
+  }
+  .steps strong { font-weight: 600; }
+  .steps span { font-size: 15px; color: var(--ink-2); }
+
+  .items { list-style: none; margin: 0; padding: 0; }
+  .items li { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .items small {
+    font: 500 12px ui-monospace, Consolas, monospace; color: var(--accent);
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  .items strong { font-weight: 600; }
+  .items span { font-size: 15px; color: var(--ink-2); }
+
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((btn) => {
+    btn.addEventListener('click', () => document.getElementById(`dlg-${btn.dataset.open}`)?.showModal());
+  });
+  document.querySelectorAll<HTMLDialogElement>('.pj-dialog').forEach((d) => {
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    d.querySelector('[data-close]')?.addEventListener('click', () => d.close());
+  });
+</script>
