@@ -1,8 +1,7 @@
-/*
-!/.gitignore
-!/README.md
-!/.github/
-!/.github/workflows/
-!/.github/workflows/pages.yml
-!/site/
-!/site/**
+node_modules/
+dist/
+.astro/
+.env
+*.log
+.DS_Store
+Thumbs.db

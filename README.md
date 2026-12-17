@@ -1,11 +1,16 @@
 # Portfolio — João Victor Leandro Nunes
 
-Professional portfolio with selected projects and a static demonstration of the Monitor de Buybox.
+Professional portfolio built with Astro, with selected projects and public demonstrations.
 
 ## GitHub Pages
 
-The public website is in `site/`. GitHub Actions publishes that folder to GitHub Pages whenever changes are pushed to `main`. In the repository settings, choose **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+GitHub Actions builds the Astro project and publishes the `dist/` folder to GitHub Pages whenever changes are pushed to `main`. In the repository settings, choose **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-The Monitor de Buybox demo uses synthetic data and has no live marketplace connections, database, scheduler, or credentials.
+The Monitor de Buybox demo uses synthetic data and has no live marketplace connections, database, scheduler, or credentials. The approval workflow demo also runs entirely in the browser with fictitious server data.
 
-Only the portfolio site and this publishing setup are included in the public repository. Local application and development files are excluded by `.gitignore`.
+## Local development
+
+```bash
+npm install
+npm run dev
+```
