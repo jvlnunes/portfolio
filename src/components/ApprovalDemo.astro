@@ -143,21 +143,21 @@ import { HOSTS, STEPS } from '../data/approval-forms.js';
 <style is:global>
   .approval-demo { margin-top: 8px; }
   .demo-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .demo-tab { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font: inherit; color: var(--ink); }
+  .demo-tab { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font: inherit; color: var(--ink); }
   .demo-tab small { display: block; color: var(--muted); font-size: 12px; }
   .demo-tab.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .demo-tab:disabled { opacity: .45; cursor: not-allowed; }
   .demo-num { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--line); font-size: 13px; font-weight: 700; }
   .demo-tab.is-done .demo-num { background: var(--accent); color: #fff; }
   .demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
-  .demo-panel, .demo-side { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .demo-panel, .demo-side { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
   .demo-side { position: sticky; top: 20px; }
   .demo-head p { margin: 0 0 14px; font-size: 14px; }
   .demo-field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
   .demo-field input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink); }
   .demo-list { display: grid; gap: 10px; }
-  .demo-host, .demo-host-row, .demo-snap { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fff; }
-  .demo-host.is-on, .demo-host-row.is-on { border-color: var(--accent); background: #f6faf1; }
+  .demo-host, .demo-host-row, .demo-snap { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+  .demo-host.is-on, .demo-host-row.is-on { border-color: var(--accent); background: var(--accent-soft); }
   .demo-host-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; cursor: pointer; }
   .demo-host-info strong { display: block; }
   .demo-host-info small { color: var(--muted); font-size: 12px; }
@@ -166,7 +166,7 @@ import { HOSTS, STEPS } from '../data/approval-forms.js';
   .pill-crit { background: #fbe9e7; color: var(--danger); }
   .pill-warn { background: #fdf1de; color: var(--warn); }
   .demo-vulns { margin-top: 10px; font-size: 13px; }
-  .demo-vulns summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; }
+  .demo-vulns summary { cursor: pointer; color: var(--accent); font-weight: 600; }
   .demo-vulns ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
   .demo-vulns li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
   .qid { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
@@ -181,7 +181,7 @@ import { HOSTS, STEPS } from '../data/approval-forms.js';
   .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
   .demo-actions .btn-ghost { margin-right: auto; }
   .demo-seg { display: flex; gap: 6px; }
-  .seg { padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+  .seg { padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); font: inherit; font-size: 13px; cursor: pointer; }
   .seg[aria-pressed="true"] { color: #fff; border-color: transparent; }
   .seg-keep[aria-pressed="true"] { background: var(--accent); }
   .seg-revert[aria-pressed="true"] { background: #b5842b; }
@@ -190,8 +190,8 @@ import { HOSTS, STEPS } from '../data/approval-forms.js';
   .demo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .demo-table th, .demo-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
   .demo-table th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
-  .ok { color: var(--accent-ink); font-weight: 600; }
-  .demo-done { margin: 16px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; }
+  .ok { color: var(--accent); font-weight: 600; }
+  .demo-done { margin: 16px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 14px; }
   .demo-progress { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 16px; }
   .demo-progress span { display: block; height: 100%; background: var(--accent); }
   .demo-kv { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; margin: 0; font-size: 13px; }

@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { withBase } from '../lib/paths';
 
 interface Props {
   title: string;
@@ -7,10 +8,7 @@ interface Props {
 }
 
 const { title, description = '' } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const url = (path: string = '') => path
-  ? `${base}/${path.replace(/^\/+/, '')}`
-  : `${base}/`;
+const url = withBase;
 ---
 <!doctype html>
 <html lang="pt-BR">
@@ -18,29 +16,50 @@ const url = (path: string = '') => path
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#f7f8f6" />
     <title>{title}</title>
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
+    <script is:inline>
+      (() => {
+        let t = null;
+        try { t = localStorage.getItem('theme'); } catch {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
   </head>
   <body>
-    <div class="container">
-      <header class="site-header">
-        <a class="brand" href={url('')}>João Victor<span>.</span></a>
-        <nav>
-          <a href={url('#projetos')}>Projetos</a>
-          <a href="https://github.com/jvlnunes" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <a href="https://www.linkedin.com/in/joao-victor-leandro-nunes" target="_blank" rel="noreferrer">LinkedIn ↗</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href={url('')}>João Victor Leandro Nunes</a>
+        <nav class="nav">
+          <a class="hide-sm" href={url('#projetos')}>Projetos</a>
+          <a class="hide-sm" href="https://github.com/jvlnunes" target="_blank" rel="noreferrer">GitHub</a>
+          <a class="hide-sm" href="https://www.linkedin.com/in/joao-victor-leandro-nunes" target="_blank" rel="noreferrer">LinkedIn</a>
+          <button class="theme-toggle" type="button" aria-label="Alternar tema" id="theme-toggle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+          </button>
         </nav>
-      </header>
-    </div>
+      </div>
+    </header>
     <main>
       <slot />
     </main>
-    <div class="container">
-      <footer style="padding:28px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <span>Backend · Dados · IA · Fortaleza, CE</span>
-        <a href={url('')}>Voltar ao início ↑</a>
-      </footer>
-    </div>
+    <footer class="site-footer">
+      <div class="container">
+        <span>Backend · Dados · Automação · Fortaleza, CE</span>
+        <a href={url('')}>Início ↑</a>
+      </div>
+    </footer>
+    <script is:inline>
+      (() => {
+        const btn = document.getElementById('theme-toggle');
+        const root = document.documentElement;
+        btn?.addEventListener('click', () => {
+          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          root.dataset.theme = next;
+          try { localStorage.setItem('theme', next); } catch {}
+        });
+      })();
+    </script>
   </body>
 </html>

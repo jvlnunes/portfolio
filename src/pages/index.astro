@@ -1,48 +1,45 @@
 ---
 import Base from '../layouts/Base.astro';
-import ProjectCard from '../components/ProjectCard.astro';
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const page = (path: string) => `${base}/${path.replace(/^\/+/, '')}`;
+import { withBase } from '../lib/paths';
+const projects = [
+  { title: 'Formulário de Aprovação de Atualizações', href: withBase('projetos/approval-forms/'), summary: 'Fluxo de aprovação em quatro fases para atualizações de servidores, com Redis, FastAPI e integração com AWX/Ansible.', tags: ['Python', 'FastAPI', 'Redis', 'React', 'Ansible'], status: 'Demo' },
+  { title: 'Monitor de Buybox', href: withBase('projetos/monitor-buybox/'), summary: 'Acompanhamento de preço, Buy Box, estoque e margem em Mercado Livre, Amazon e Shopee, com histórico de coletas.', tags: ['Python', 'FastAPI', 'PostgreSQL', 'JavaScript'], status: 'Demo' },
+  { title: 'MAR — Monitoramento Portuário', href: withBase('legacy/projeto-mar.html'), summary: 'Backend que processa vídeo em tempo real para apoiar a atracação no Porto do Pecém.', tags: ['Python', 'Visão computacional'] },
+  { title: 'Volleyhub — Gestão Esportiva', href: withBase('legacy/projeto-volleyhub.html'), summary: 'Plataforma de gestão de torneios com API REST, PostgreSQL e infraestrutura na AWS.', tags: ['TypeScript', 'NestJS', 'Next.js', 'AWS'] },
+];
 ---
-<Base title="João Victor Leandro Nunes | Backend, Dados & IA" description="Desenvolvedor backend Python e engenharia de dados em Fortaleza.">
-  <section class="container" style="padding:72px 0 48px">
+<Base title="João Victor Leandro Nunes | Backend, Dados & Automação" description="Desenvolvedor backend Python e engenharia de dados em Fortaleza.">
+  <section class="container" style="padding:120px 0 96px">
     <p class="eyebrow">Backend · Dados · Automação</p>
-    <h1>Construo sistemas que conectam <span style="color:var(--accent)">dados e decisões</span>.</h1>
-    <p style="max-width:640px;font-size:17px">
+    <h1>Sistemas que conectam dados a decisões.</h1>
+    <p class="lead">
       Engenheiro de Software com mais de 4 anos de experiência em Python, integração de APIs e engenharia de dados.
+      Trabalho com pipelines, serviços backend e ferramentas internas que precisam ser confiáveis.
     </p>
+    <div class="actions">
+      <a class="btn btn-primary" href="#projetos">Ver projetos</a>
+      <a class="btn" href="mailto:jvnunesdev@gmail.com">Entrar em contato</a>
+    </div>
   </section>
 
   <section class="container section" id="projetos">
-    <p class="eyebrow">Projetos</p>
-    <h2>Trabalhos selecionados</h2>
-    <div class="grid grid-2">
-      <ProjectCard
-        title="Formulário de Aprovação de Atualizações"
-        href={page('projetos/approval-forms/')}
-        summary="Fluxo de aprovação em quatro fases para atualizações de servidores, com Redis, FastAPI e integração com AWX/Ansible."
-        tags={['Python', 'FastAPI', 'Redis', 'React', 'Ansible']}
-        status="Demo disponível"
-      />
-      <ProjectCard
-        title="Monitor de Buybox"
-        href={page('projetos/monitor-buybox/')}
-        summary="Painel de competitividade de anúncios em Mercado Livre, Amazon e Shopee, com regra de disputa, margem e histórico de coletas."
-        tags={['Python', 'FastAPI', 'PostgreSQL', 'JavaScript']}
-        status="Demo disponível"
-      />
-      <ProjectCard
-        title="MAR — Monitoramento Portuário"
-        href={page('legacy/projeto-mar.html')}
-        summary="Backend que processa vídeo em tempo real para apoiar a atracação no Porto do Pecém."
-        tags={['Python', 'IA', 'Visão computacional']}
-      />
-      <ProjectCard
-        title="Volleyhub — Gestão Esportiva"
-        href={page('legacy/projeto-volleyhub.html')}
-        summary="Plataforma de gestão de torneios com API REST, PostgreSQL e infraestrutura na AWS."
-        tags={['TypeScript', 'NestJS', 'Next.js', 'AWS']}
-      />
+    <div class="section-head">
+      <p class="eyebrow">Projetos</p>
+      <h2>Trabalhos selecionados</h2>
+      <p>Cada projeto tem uma página com contexto, decisões técnicas e, quando possível, uma demonstração.</p>
+    </div>
+    <div class="project-list">
+      {projects.map((p, i) => (
+        <a class="project-row" href={p.href}>
+          <span class="num">{String(i + 1).padStart(2, '0')}</span>
+          <div>
+            <h3>{p.title}{p.status && <span class="status">{p.status}</span>}</h3>
+            <p>{p.summary}</p>
+            <div class="tags">{p.tags.map(t => <span class="tag">{t}</span>)}</div>
+          </div>
+          <span class="arrow" aria-hidden="true">→</span>
+        </a>
+      ))}
     </div>
   </section>
 </Base>

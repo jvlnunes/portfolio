@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { withBase } from '../../lib/paths';
 
-const demo = `${import.meta.env.BASE_URL}demos/monitor-buybox/`;
+const demo = withBase('demos/monitor-buybox/index.html');
 const flow = [
   { name: 'Coletores', sub: 'Python · uma rotina por marketplace' },
   { name: 'API', sub: 'FastAPI · diagnóstico e detalhes' },
@@ -18,20 +19,20 @@ const integrations = [
   title="Monitor de Buybox | João Victor"
   description="Painel que acompanha preço, Buy Box, estoque e margem em Mercado Livre, Amazon e Shopee."
 >
-  <section class="container" style="padding-top:64px">
+  <section class="container" style="padding-top:96px">
     <p class="eyebrow">Projeto · Dados · Marketplaces</p>
     <h1>Monitor de Buybox</h1>
     <p style="max-width:680px;font-size:17px">
       Um painel que reúne preço, disputa de Buy Box, estoque e margem de anúncios em três marketplaces,
       com histórico de coletas para acompanhar a evolução de cada produto.
     </p>
-    <div style="margin-top:12px">
+    <div class="tags">
       <span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">PostgreSQL</span>
       <span class="tag">JavaScript</span><span class="tag">Integrações REST</span>
     </div>
-    <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap">
-      <a class="btn btn-dark" href="#demo">Testar a demo ↓</a>
-      <a class="btn btn-outline" href={demo} target="_blank" rel="noreferrer">Abrir em tela cheia ↗</a>
+    <div class="actions">
+      <a class="btn btn-primary" href="#demo">Testar a demo</a>
+      <a class="btn" href={demo} target="_blank" rel="noreferrer">Abrir em tela cheia</a>
     </div>
   </section>
 
@@ -129,15 +130,8 @@ if (temMotivo(d.reason, MOTIVO_SAUDE)) return { state: 'bloqueado_saude', gap };
       src={demo}
       title="Demonstração do Monitor de Buybox"
       loading="lazy"
-      style="width:100%;height:880px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;margin-top:16px"
+      style="width:100%;height:880px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-top:16px"
     ></iframe>
   </section>
 </Base>
 
-<style>
-  .code {
-    margin: 14px 0; padding: 16px 18px; overflow-x: auto;
-    background: #1a2721; color: #e6efe3; border-radius: 10px;
-    font: 13px/1.6 ui-monospace, Consolas, monospace;
-  }
-</style>

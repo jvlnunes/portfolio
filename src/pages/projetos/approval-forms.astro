@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import ApprovalDemo from '../../components/ApprovalDemo.astro';
 
 const phases = [
-  { title: 'Atualização', text: 'O aprovador vê os servidores com suas vulnerabilidades e escolhe quais serão atualizados.', next: 'Gera a solicitação da próxima fase com apenas os servidores aprovados.' },
+  { title: 'Atualização', text: 'Seleção dos servidores com vulnerabilidades de severidade 4 ou superior.', next: 'Gera a solicitação da fase seguinte só com os servidores aprovados.' },
   { title: 'Reinício', text: 'Os servidores que exigem reinício vêm marcados. O aprovador confirma quais reiniciar.', next: 'Registra a decisão e avança o workflow para a revisão de snapshots.' },
   { title: 'Snapshots', text: 'Para cada servidor, o aprovador decide se mantém, reverte ou exclui o snapshot de backup criado antes da atualização.', next: 'Envia as decisões por servidor para a etapa final.' },
   { title: 'Fechamento', text: 'Resumo consolidado de tudo o que foi decidido, antes de encerrar o workflow.', next: 'Encerra a solicitação e libera o Ansible para executar as ações aprovadas.' },
@@ -20,51 +20,73 @@ const integrations = [
   title="Formulário de Aprovação de Atualizações | João Victor"
   description="Fluxo de aprovação em quatro fases para atualizações de segurança, com Redis, FastAPI e integração com AWX/Ansible."
 >
-  <section class="container" style="padding-top:64px">
+  <section class="container" style="padding-top:96px">
     <p class="eyebrow">Projeto · Automação · Integrações</p>
     <h1>Formulário de Aprovação de Atualizações</h1>
-    <p style="max-width:680px;font-size:17px">
-      Um fluxo de quatro etapas em que um responsável aprova, com contexto, cada decisão antes que o Ansible
-      execute mudanças em servidores: quais atualizar, quando reiniciar e o que fazer com o snapshot de backup.
+    <p class="lead">
+      Um fluxo em quatro fases em que um responsável aprova cada decisão antes que o Ansible altere servidores:
+      quais atualizar, quando reiniciar e o que fazer com o snapshot de backup.
     </p>
-    <div style="margin-top:12px">
+    <div class="tags">
       <span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">Redis</span>
       <span class="tag">React</span><span class="tag">TypeScript</span><span class="tag">Ansible AWX</span>
     </div>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Problema</p>
-    <h2>Decisões de atualização precisam de contexto e de registro</h2>
-    <p style="max-width:720px">
-      Atualizar servidores sem aprovação formal é arriscado, e aprovar sem ver as vulnerabilidades, o reinício
-      pendente e a existência de um snapshot de backup leva a decisões incompletas.
-      Como no relatório original, só entram vulnerabilidades de severidade 4 ou superior: o que é alto ou crítico define a necessidade de ação, e o restante fica fora da tela de decisão.
-    </p>
-  </section>
-
-  <section class="container section">
-    <p class="eyebrow">Fluxo</p>
-    <h2>As quatro fases</h2>
-    <div class="grid grid-4">
-      {phases.map((phase, i) => (
-        <article class="step-card">
-          <span class="num">{i + 1}</span>
-          <h3>{phase.title}</h3>
-          <p>{phase.text}</p>
-          <p style="font-size:13px;color:var(--muted)"><strong>Ao confirmar:</strong> {phase.next}</p>
-        </article>
-      ))}
+    <div class="actions">
+      <a class="btn btn-primary" href="#demo">Testar o fluxo</a>
+      <a class="btn" href="https://github.com/jvlnunes/portfolio" target="_blank" rel="noreferrer">Código</a>
     </div>
   </section>
 
   <section class="container section">
-    <p class="eyebrow">Integrações</p>
-    <h2>Como as peças conversam</h2>
+    <div class="section-head">
+      <p class="eyebrow">Problema</p>
+      <h2>Decisões de atualização precisam de contexto e de registro</h2>
+    </div>
+    <div class="read">
+      <p>
+        Atualizar servidores sem aprovação formal é arriscado, e aprovar sem ver as vulnerabilidades, o reinício
+        pendente e a existência de um snapshot leva a decisões incompletas.
+      </p>
+      <p>
+        Como no relatório original, só entram vulnerabilidades de severidade 4 ou superior. O que é alto ou crítico
+        define a necessidade de ação; o restante fica fora da tela de decisão.
+      </p>
+    </div>
+  </section>
+
+  <section class="container section">
+    <div class="section-head">
+      <p class="eyebrow">Fluxo</p>
+      <h2>As quatro fases</h2>
+    </div>
+    <div class="grid grid-4">
+      {phases.map((phase, i) => (
+        <article class="card">
+          <p class="eyebrow">Fase {i + 1}</p>
+          <h3>{phase.title}</h3>
+          <p style="margin-bottom:14px">{phase.text}</p>
+          <p class="muted" style="font-size:13px;margin:0"><strong>Ao confirmar:</strong> {phase.next}</p>
+        </article>
+      ))}
+    </div>
+    <div class="flow" aria-label="Arquitetura">
+      <div class="flow-node"><strong>Interface React</strong><small>uma tela por fase</small></div>
+      <div class="flow-node"><strong>FastAPI</strong><small>leitura e envio da decisão</small></div>
+      <div class="flow-node"><strong>Redis</strong><small>estado por solicitação</small></div>
+      <div class="flow-node"><strong>AWX</strong><small>approve / deny</small></div>
+      <div class="flow-node"><strong>Ansible</strong><small>execução dos playbooks</small></div>
+    </div>
+  </section>
+
+  <section class="container section">
+    <div class="section-head">
+      <p class="eyebrow">Integrações</p>
+      <h2>Como as peças conversam</h2>
+    </div>
     <div class="grid grid-2">
       {integrations.map((item) => (
-        <article class="step-card">
-          <p class="eyebrow" style="margin-bottom:6px">{item.role}</p>
+        <article class="card">
+          <p class="eyebrow">{item.role}</p>
           <h3>{item.name}</h3>
           <p>{item.text}</p>
         </article>
@@ -76,9 +98,11 @@ const integrations = [
   </section>
 
   <section class="container section" id="demo">
-    <p class="eyebrow">Demonstração</p>
-    <h2>Teste o fluxo</h2>
-    <p style="max-width:680px">Digite um nome de aprovador, escolha servidores e avance pelas quatro fases.</p>
+    <div class="section-head">
+      <p class="eyebrow">Demonstração</p>
+      <h2>Teste o fluxo</h2>
+      <p>Digite o nome do aprovador, escolha servidores e avance pelas quatro fases.</p>
+    </div>
     <ApprovalDemo />
   </section>
 </Base>
